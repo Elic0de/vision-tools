@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Captured calibration images
+calib_images/*
+!calib_images/.gitkeep
+
+# Recorded videos
+videos/*
+!videos/.gitkeep
+
+# Calibration output
+calibrations/*
+!calibrations/.gitkeep
+calibration.yml
+calib.yml
+*.npz
+
+# Large media/output files created during experiments
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.png
+*.jpg
+*.jpeg
