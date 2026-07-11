@@ -3,7 +3,7 @@
 Headless Camera Recorder
 
 概要:
-    USBカメラの映像をMP4ファイルとして録画します。
+    USBカメラの映像をMJPG AVIファイルとして録画します。
     Raspberry Pi等のGUIがない(headless)環境での利用を想定しています。
 
 使用例:
@@ -44,9 +44,9 @@ Headless Camera Recorder
 
 保存例:
     videos/
-    ├── record_1280x720_30fps_20260618_103015.mp4
-    ├── resolution640x480_640x480_60fps_20260618_103220.mp4
-    └── resolution1920x1080_1920x1080_30fps_20260618_103515.mp4
+    ├── record_1280x720_30fps_20260618_103015.avi
+    ├── resolution640x480_640x480_60fps_20260618_103220.avi
+    └── resolution1920x1080_1920x1080_30fps_20260618_103515.avi
 """
 import cv2
 import argparse
@@ -85,7 +85,9 @@ def main():
     if not cap.isOpened():
         raise RuntimeError("Failed to open camera.")
 
-    # Request settings
+    # Request settings. Set camera input format before size/FPS so V4L2
+    # chooses the MJPG mode instead of falling back to slower YUYV modes.
+    cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, args.width)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, args.height)
     cap.set(cv2.CAP_PROP_FPS, args.fps)
@@ -94,24 +96,30 @@ def main():
     actual_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     actual_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     actual_fps = cap.get(cv2.CAP_PROP_FPS)
+    writer_fps = actual_fps if actual_fps > 0 else args.fps
+    actual_fourcc_value = int(cap.get(cv2.CAP_PROP_FOURCC))
+    actual_fourcc = "".join(
+        chr((actual_fourcc_value >> (8 * i)) & 0xFF)
+        for i in range(4)
+    )
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
     filename = (
         f"{args.name}_"
         f"{actual_width}x{actual_height}_"
-        f"{args.fps}fps_"
-        f"{timestamp}.mp4"
+        f"{writer_fps:g}fps_"
+        f"{timestamp}.avi"
     )
 
     filepath = outdir / filename
 
-    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+    fourcc = cv2.VideoWriter_fourcc(*"MJPG")
 
     writer = cv2.VideoWriter(
         str(filepath),
         fourcc,
-        args.fps,
+        writer_fps,
         (actual_width, actual_height)
     )
 
@@ -126,9 +134,20 @@ def main():
     print(f"Output        : {filepath}")
     print(f"Requested     : {args.width}x{args.height}")
     print(f"Actual        : {actual_width}x{actual_height}")
-    print(f"FPS           : {args.fps}")
+    print(f"Requested FPS : {args.fps}")
+    print(f"Actual FPS    : {actual_fps:.2f}")
+    print(f"Writer FPS    : {writer_fps:g}")
+    print(f"Input FOURCC  : {actual_fourcc}")
     print("Stop          : Ctrl+C")
     print("=" * 50)
+
+    if actual_fourcc.strip() != "MJPG":
+        print(
+            "Warning       : Camera input is not MJPG. "
+            f"Try v4l2-ctl -d /dev/video{args.camera} "
+            f"--set-fmt-video=width={args.width},height={args.height},pixelformat=MJPG "
+            f"--set-parm={args.fps}"
+        )
 
     frame_count = 0
     start_time = time.time()
